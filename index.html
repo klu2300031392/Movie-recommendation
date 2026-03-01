@@ -1,0 +1,833 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Personalized Movie Recommender</title>
+    <style>
+        /* --- GLOBAL VARIABLES --- */
+        :root {
+            --primary-color: #e50914; /* Netflix Red */
+            --background-color: #141414;
+            --card-bg: #1f1f1f;
+            --text-color: #ffffff;
+            --secondary-text: #b3b3b3;
+            --error-color: #e87c03;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--background-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+
+        /* --- MODULE 1: LOGIN STYLES --- */
+        #login-module {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100vh;
+            background: linear-gradient(rgba(0,0,0,0.5), rgba(0,0,0,0.8)), url('https://images.unsplash.com/photo-1574267432553-4b4628081c31?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            z-index: 3000; transition: opacity 0.5s ease;
+        }
+
+        .animated-logo {
+            font-size: 3.5rem; font-weight: 800; color: var(--primary-color); text-transform: uppercase; letter-spacing: 4px; margin-bottom: 30px;
+            text-shadow: 0 0 20px rgba(229, 9, 20, 0.5); animation: cinematicPulse 3s infinite ease-in-out;
+        }
+        @keyframes cinematicPulse {
+            0% { text-shadow: 0 0 20px rgba(229, 9, 20, 0.4); transform: scale(1); }
+            50% { text-shadow: 0 0 50px rgba(229, 9, 20, 1); transform: scale(1.05); }
+            100% { text-shadow: 0 0 20px rgba(229, 9, 20, 0.4); transform: scale(1); }
+        }
+
+        .login-box {
+            background-color: rgba(0, 0, 0, 0.85); padding: 60px 68px 40px; border-radius: 4px; width: 100%; max-width: 450px; min-height: 400px; box-shadow: 0 0 20px rgba(0,0,0,0.5);
+        }
+
+        .login-title { font-size: 2rem; font-weight: 700; margin-bottom: 28px; }
+        .login-input { width: 100%; height: 50px; background: #333; border: none; border-radius: 4px; color: #fff; padding: 0 20px; box-sizing: border-box; font-size: 1rem; margin-bottom: 15px; }
+        .login-input:focus { background: #444; outline: none; border-bottom: 2px solid var(--primary-color); }
+        .error-msg { color: var(--error-color); font-size: 0.85rem; margin-bottom: 15px; display: none; }
+        .login-btn { width: 100%; padding: 16px; font-size: 1rem; font-weight: 700; margin-top: 10px; background-color: var(--primary-color); color: white; border: none; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
+        .login-btn:hover { background-color: #c40812; }
+        .spinner { border: 4px solid rgba(255, 255, 255, 0.3); border-radius: 50%; border-top: 4px solid var(--primary-color); width: 25px; height: 25px; animation: spin 1s linear infinite; margin: 0 auto; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* --- MODULE 2: PROFILE SELECTION STYLES --- */
+        #profile-module {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
+            background-color: #141414; z-index: 2000; flex-direction: column; justify-content: center; align-items: center; animation: fadeIn 0.5s ease;
+        }
+        .profile-title { font-size: 3.5rem; font-weight: 400; margin-bottom: 50px; text-align: center; }
+        .profile-container { display: flex; gap: 40px; flex-wrap: wrap; justify-content: center; }
+        .profile-card { display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .profile-avatar { width: 150px; height: 150px; border-radius: 8px; background-size: cover; background-position: center; border: 3px solid transparent; transition: border 0.2s, transform 0.2s; margin-bottom: 15px; }
+        .profile-card:hover .profile-avatar { border-color: #fff; transform: scale(1.05); }
+        .profile-name { font-size: 1.2rem; color: #808080; transition: color 0.2s; }
+        .profile-card:hover .profile-name { color: #fff; }
+        .avatar-1 { background-image: url('https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png'); }
+        .avatar-2 { background-image: url('https://wallpapers.com/images/hd/netflix-profile-pictures-1000-x-1000-qo9h82134t9nv0j0.jpg'); }
+        .avatar-3 { background-image: url('https://mir-s3-cdn-cf.behance.net/project_modules/disp/bb3a8833850498.56ba69ac33f26.png'); }
+        .avatar-add { display: flex; align-items: center; justify-content: center; background-color: transparent; border: 2px solid #808080; font-size: 4rem; color: #808080; }
+        .profile-card:hover .avatar-add { background-color: #fff; color: #000; border-color: #fff; }
+
+        /* --- MODULE 3: DASHBOARD STYLES --- */
+        #dashboard-module { display: none; opacity: 0; transition: opacity 1s ease; }
+        
+        header { background-color: #000; padding: 20px 40px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.8); }
+        .logo { font-size: 2rem; font-weight: bold; color: var(--primary-color); text-transform: uppercase; letter-spacing: 2px; }
+        
+        .user-profile { position: relative; display: flex; align-items: center; gap: 15px; cursor: pointer; }
+        .user-name-display { font-weight: bold; color: #fff; }
+        .user-avatar-small { width: 35px; height: 35px; background-color: var(--primary-color); border-radius: 4px; background-image: url('https://upload.wikimedia.org/wikipedia/commons/0/0b/Netflix-avatar.png'); background-size: cover; }
+
+        /* --- DROPDOWN MENU --- */
+        .profile-dropdown {
+            display: none; position: absolute; top: 50px; right: 0; background-color: #000; border: 1px solid #333; width: 180px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5); z-index: 200;
+        }
+        .dropdown-item { padding: 10px 15px; color: #fff; font-size: 0.9rem; cursor: pointer; border-bottom: 1px solid #333; }
+        .dropdown-item:hover { background-color: #333; text-decoration: underline; }
+        .dropdown-item:last-child { border-bottom: none; }
+
+        .hero { height: 60vh; background: linear-gradient(rgba(0,0,0,0.3), var(--background-color)), url('https://images.unsplash.com/photo-1536440136628-849c177e76a1?ixlib=rb-1.2.1&auto=format&fit=crop&w=1920&q=80'); background-size: cover; background-position: center; display: flex; flex-direction: column; justify-content: center; padding: 0 50px; }
+        .hero h1 { font-size: 3.5rem; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.8); }
+        .hero p { font-size: 1.2rem; max-width: 600px; color: #ddd; text-shadow: 1px 1px 2px rgba(0,0,0,0.8); }
+        .container { padding: 20px 50px 50px 50px; }
+        h2.section-title { margin-top: 40px; margin-bottom: 20px; font-size: 1.5rem; border-left: 5px solid var(--primary-color); padding-left: 15px; }
+        .movie-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 20px; }
+        .movie-card { background-color: var(--card-bg); border-radius: 4px; overflow: hidden; transition: transform 0.3s ease, box-shadow 0.3s ease; cursor: pointer; position: relative; }
+        .movie-card:hover { transform: scale(1.05); box-shadow: 0 10px 20px rgba(0,0,0,0.5); z-index: 10; }
+        .movie-poster { width: 100%; height: 300px; object-fit: cover; background-color: #333; }
+        .movie-info { padding: 15px; }
+        .movie-title { font-size: 1rem; font-weight: bold; margin: 0 0 5px 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .movie-year { font-size: 0.9rem; color: var(--secondary-text); }
+        .rating-badge { position: absolute; top: 10px; right: 10px; background-color: rgba(0,0,0,0.8); padding: 4px 8px; border-radius: 2px; font-weight: bold; font-size: 0.8rem; color: #46d369; border: 1px solid #46d369; }
+
+        /* MOVIE MODAL & ACCOUNT MODAL */
+        .modal { display: none; position: fixed; z-index: 4000; left: 0; top: 0; width: 100%; height: 100%; overflow: auto; background-color: rgba(0,0,0,0.9); backdrop-filter: blur(8px); }
+        .modal-content { background-color: #181818; margin: 5% auto; width: 70%; max-width: 900px; border-radius: 8px; overflow: hidden; box-shadow: 0 5px 30px rgba(0,0,0,0.5); position: relative; animation: slideDown 0.4s ease; }
+        .account-content { width: 500px; padding: 40px; margin: 5% auto; text-align: center; } 
+        
+        @keyframes slideDown { from {transform: translateY(-50px); opacity: 0;} to {transform: translateY(0); opacity: 1;} }
+        .close-btn { color: #aaa; float: right; font-size: 28px; font-weight: bold; position: absolute; right: 20px; top: 15px; cursor: pointer; z-index: 10; }
+        .close-btn:hover { color: #fff; }
+        .modal-body { display: flex; flex-direction: row; }
+        .modal-image { width: 40%; object-fit: cover; }
+        .modal-details { padding: 40px; width: 60%; text-align: left; }
+        .modal-title { font-size: 2.5rem; margin-bottom: 10px; }
+        .modal-meta { display: flex; gap: 15px; color: var(--secondary-text); margin-bottom: 20px; font-size: 0.9rem; }
+        .meta-tag { border: 1px solid #555; padding: 2px 8px; border-radius: 4px; }
+        .modal-description { font-size: 1.1rem; line-height: 1.6; margin-bottom: 20px; }
+        .cast-info p { margin: 5px 0; color: #ddd; }
+        .cast-label { color: var(--secondary-text); font-weight: bold; width: 80px; display: inline-block; }
+        .reviews-section { margin-top: 25px; padding-top: 20px; border-top: 1px solid #333; }
+        .review { background-color: #2a2a2a; padding: 10px; border-radius: 4px; margin-bottom: 10px; font-size: 0.9rem; font-style: italic; border-left: 3px solid var(--primary-color); }
+
+        /* Account Text */
+        .acc-label { color: #b3b3b3; font-size: 0.9rem; margin-bottom: 5px; display: block; text-align: left;}
+        .acc-val { color: #fff; font-size: 1.1rem; font-weight: bold; margin-bottom: 15px; display: block; text-align: left;}
+        .acc-line { border-bottom: 1px solid #333; margin: 20px 0; }
+        
+        /* About Project Styles */
+        .team-list { text-align: left; background: #222; padding: 15px; border-radius: 8px; margin-bottom: 20px; }
+        .team-member { font-size: 0.9rem; color: #ddd; margin: 5px 0; border-bottom: 1px solid #333; padding-bottom: 5px; }
+
+        @media (max-width: 768px) {
+            .modal-body { flex-direction: column; }
+            .modal-image { width: 100%; height: 300px; }
+            .modal-details { width: 100%; padding: 20px; box-sizing: border-box; }
+            .account-content { width: 90%; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="login-module">
+        <div class="animated-logo">Movie Recommender</div>
+        <div class="login-box">
+            <h2 class="login-title">Sign In</h2>
+            <form id="loginForm" onsubmit="handleLogin(event)">
+                <input type="text" id="userInput" class="login-input" placeholder="Email or Phone Number" maxlength="40" required>
+                <div id="errorMsg" class="error-msg"></div>
+                <input type="password" id="password" class="login-input" placeholder="Password" required>
+                <button type="submit" class="login-btn" id="signInBtn">
+                    <span id="btnText">Sign In</span>
+                    <div id="loadingSpinner" class="spinner"></div>
+                </button>
+                <div style="margin-top: 20px; display: flex; justify-content: space-between; font-size: 0.8rem; color: #b3b3b3;">
+                    <label><input type="checkbox" checked> Remember me</label>
+                    <a href="#" style="color: #b3b3b3; text-decoration: none;">Need help?</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <div id="profile-module">
+        <h1 class="profile-title">Who's watching?</h1>
+        <div class="profile-container">
+            <div class="profile-card" onclick="selectProfile('user')">
+                <div class="profile-avatar avatar-1"></div>
+                <span class="profile-name" id="dynamicProfileName">User</span>
+            </div>
+            <div class="profile-card" onclick="selectProfile('Guest')">
+                <div class="profile-avatar avatar-2"></div>
+                <span class="profile-name">Guest</span>
+            </div>
+            <div class="profile-card" onclick="selectProfile('Kids')">
+                <div class="profile-avatar avatar-3"></div>
+                <span class="profile-name">Kids</span>
+            </div>
+            <div class="profile-card">
+                <div class="profile-avatar avatar-add">+</div>
+                <span class="profile-name">Add Profile</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="dashboard-module">
+        <header>
+            <div class="logo">Movie Recommender</div>
+            
+            <div class="user-profile" onclick="toggleDropdown()">
+                <span class="user-name-display" id="displayUsername">Welcome, User</span>
+                <div class="user-avatar-small"></div>
+                <div class="profile-dropdown" id="profileDropdown">
+                    <div class="dropdown-item" onclick="showAccount()">My Account</div>
+                    <div class="dropdown-item" onclick="showAbout()">About Project</div>
+                    <div class="dropdown-item" onclick="logout()">Sign out</div>
+                </div>
+            </div>
+
+        </header>
+
+        <div class="hero">
+            <h1>Your Next Favorite Film Awaits</h1>
+            <p>Our personalized recommendation engine uses deep learning to analyze your taste and find the hidden gems you'll love.</p>
+        </div>
+
+        <div class="container">
+            <h2 class="section-title">Recommended Movies (2010 - 2025)</h2>
+            <div class="movie-grid" id="recommendation-grid"></div>
+            
+            <h2 class="section-title">Classics & All-Time Hits</h2>
+            <div class="movie-grid" id="trending-grid"></div>
+        </div>
+    </div>
+
+    <div id="movieModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn" onclick="closeModal('movieModal')">&times;</span>
+            <div class="modal-body">
+                <img src="" alt="Movie Poster" class="modal-image" id="modalImg" onerror="tryAlternativeImage(this, currentMovieId)">
+                <div class="modal-details">
+                    <h2 class="modal-title" id="modalTitle">Movie Title</h2>
+                    <div class="modal-meta">
+                        <span id="modalYear">2024</span>
+                        <span class="meta-tag" id="modalRating">9.5/10</span>
+                        <span>2h 30m</span>
+                    </div>
+                    <p class="modal-description" id="modalDesc"></p>
+                    <div class="cast-info">
+                        <p><span class="cast-label">Director:</span> <span id="modalDirector"></span></p>
+                        <p><span class="cast-label">Hero:</span> <span id="modalHero"></span></p>
+                        <p><span class="cast-label">Heroine:</span> <span id="modalHeroine"></span></p>
+                    </div>
+                    <div class="reviews-section">
+                        <h4>Top 5 Reviews</h4>
+                        <div id="modalReviews"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="accountModal" class="modal">
+        <div class="modal-content account-content">
+            <span class="close-btn" onclick="closeModal('accountModal')">&times;</span>
+            <h2 style="margin-bottom: 20px;">Account Details</h2>
+            
+            <div class="acc-line"></div>
+            
+            <span class="acc-label">Profile Name</span>
+            <span class="acc-val" id="accName">User</span>
+            
+            <span class="acc-label">Phone / Email</span>
+            <span class="acc-val" id="accContact">9876543210</span>
+            
+            <span class="acc-label">Current Plan</span>
+            <span class="acc-val" style="color: #e50914;">Premium 4K Ultra HD</span>
+
+            <span class="acc-label">Renewal Date</span>
+            <span class="acc-val">25 Dec 2026</span>
+        </div>
+    </div>
+
+    <div id="aboutModal" class="modal">
+        <div class="modal-content account-content" style="text-align: left;">
+            <span class="close-btn" onclick="closeModal('aboutModal')">&times;</span>
+            <h2 style="margin-bottom: 20px; color: var(--primary-color);">About Project</h2>
+            <p style="color: #ddd; font-style: italic;">"Personalized Movie Recommender: Your Next Favorite Film Awaits" </p>
+            
+            <div class="acc-line"></div>
+
+            <h4 style="margin-bottom: 10px;">Project Team</h4>
+            <div class="team-list">
+                <div class="team-member">2300030153 - Dandu Lohith Naga Varma </div>
+                <div class="team-member">2300031112 - Chiluveru Durga Prasanna Kumar </div>
+                <div class="team-member">2300031392 - Kola Aneesh Nandan </div>
+                <div class="team-member">2300033668 - Gurram Yaswanth Bhargav </div>
+            </div>
+
+            <h4 style="margin-bottom: 10px;">We Used:</h4>
+            <p style="color: #bbb; font-size: 0.9rem;">
+                • <strong>Algorithms:</strong> Sorting Algorithm,Filtering Algorithm. <br>
+                • <strong>Attributes:</strong> Movie Attributes,User Attributes,System-Level Attributes. <br>
+                • <strong>Goal:</strong> To provide personalized movie suggestions to users and reduce the difficulty of choosing what to watch from a large collection of movies.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        // --- GLOBAL STATE ---
+        let rawUserInput = "";
+        let mainUserName = "User";
+        let currentMovieId = 0; 
+
+        // --- 1. LOGIN ---
+        function handleLogin(event) {
+            event.preventDefault();
+            const userInput = document.getElementById('userInput').value.trim();
+            const errorMsg = document.getElementById('errorMsg');
+            const btnText = document.getElementById('btnText');
+            const spinner = document.getElementById('loadingSpinner');
+            const loginModule = document.getElementById('login-module');
+            const profileModule = document.getElementById('profile-module');
+
+            rawUserInput = userInput;
+
+            const isPhone = /^\d{10}$/.test(userInput);
+            const isGmail = userInput.toLowerCase().endsWith('@gmail.com') && userInput.length <= 40;
+
+            if (!isPhone && !isGmail) {
+                if (/^\d+$/.test(userInput)) errorMsg.innerText = "Phone number must be exactly 10 digits.";
+                else if (userInput.includes('@')) errorMsg.innerText = "Only @gmail.com (max 40 chars) allowed.";
+                else errorMsg.innerText = "Enter valid 10-digit phone or Gmail.";
+                errorMsg.style.display = "block";
+                return;
+            }
+
+            errorMsg.style.display = "none";
+            btnText.style.display = 'none';
+            spinner.style.display = 'block';
+
+            if (isPhone) mainUserName = `User ${userInput.substr(6,4)}`;
+            else mainUserName = userInput.split('@')[0];
+            mainUserName = mainUserName.charAt(0).toUpperCase() + mainUserName.slice(1);
+
+            setTimeout(() => {
+                loginModule.style.opacity = '0';
+                setTimeout(() => {
+                    loginModule.style.display = 'none';
+                    document.getElementById('dynamicProfileName').innerText = mainUserName;
+                    profileModule.style.display = 'flex'; 
+                }, 500);
+            }, 1000);
+        }
+
+        // --- 2. PROFILE SELECTION ---
+        function selectProfile(profileType) {
+            const profileModule = document.getElementById('profile-module');
+            const dashboardModule = document.getElementById('dashboard-module');
+            const displayUsername = document.getElementById('displayUsername');
+
+            let finalName = "";
+            if (profileType === 'user') finalName = mainUserName;
+            else finalName = profileType; 
+
+            displayUsername.innerText = finalName;
+            
+            profileModule.style.display = 'none';
+            dashboardModule.style.display = 'block';
+            setTimeout(() => { dashboardModule.style.opacity = '1'; }, 50);
+        }
+
+        // --- 3. UI FUNCTIONS ---
+        function toggleDropdown() {
+            const dd = document.getElementById('profileDropdown');
+            if (dd.style.display === 'block') {
+                dd.style.display = 'none';
+            } else {
+                dd.style.display = 'block';
+            }
+        }
+
+        window.onclick = function(event) {
+            if (!event.target.closest('.user-profile')) {
+                document.getElementById('profileDropdown').style.display = 'none';
+            }
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = "none";
+            }
+        }
+
+        function showAccount() {
+            document.getElementById('accName').innerText = document.getElementById('displayUsername').innerText;
+            if (document.getElementById('displayUsername').innerText === 'Guest') {
+                document.getElementById('accContact').innerText = "Guest Access";
+            } else {
+                document.getElementById('accContact').innerText = rawUserInput;
+            }
+            document.getElementById('accountModal').style.display = 'block';
+        }
+
+        function showAbout() {
+            document.getElementById('aboutModal').style.display = 'block';
+        }
+
+        function logout() {
+            location.reload();
+        }
+
+        function closeModal(modalId) {
+            document.getElementById(modalId).style.display = "none";
+        }
+
+        // --- 4. MOVIE DATA (WITH 5-LINE REVIEWS) ---
+        const movies = [
+            { 
+                id: 1, 
+                title: "RRR", 
+                year: 2022, 
+                rating: "9.3/10", 
+                director: "S.S. Rajamouli", 
+                hero: "NTR, Ram Charan", 
+                heroine: "Alia Bhatt", 
+                desc: "Two legendary revolutionaries journey away from home before they started fighting for their country in the 1920s.", 
+                reviews: [
+                    "This movie redefined Indian cinema on a global scale.",
+                    "The bromance between Ram and Bheem is the heart of the story.",
+                    "Visuals are absolutely stunning, especially the interval block.",
+                    "Action sequences defy physics but in the most entertaining way possible.",
+                    "A masterpiece by Rajamouli that deserves all the Oscars it won."
+                ] 
+            },
+            { 
+                id: 2, 
+                title: "Baahubali 2", 
+                year: 2017, 
+                rating: "9.5/10", 
+                director: "S.S. Rajamouli", 
+                hero: "Prabhas", 
+                heroine: "Anushka Shetty", 
+                desc: "Shiva, the son of Bahubali, learns about his heritage and begins to look for answers.", 
+                reviews: [
+                    "The perfect conclusion to an epic saga.",
+                    "Prabhas carries the film with immense screen presence.",
+                    "Finally, we know why Kattappa killed Baahubali!",
+                    "Anushka Shetty as Devasena is powerful and inspiring.",
+                    "The scale of the war sequences is unmatched in Indian cinema."
+                ] 
+            },
+            { 
+                id: 3, 
+                title: "Pushpa: The Rise", 
+                year: 2021, 
+                rating: "8.5/10", 
+                director: "Sukumar", 
+                hero: "Allu Arjun", 
+                heroine: "Rashmika", 
+                desc: "A labourer rises through the ranks of a red sandal smuggling syndicate.", 
+                reviews: [
+                    "Allu Arjun's transformation and mannerisms are iconic.",
+                    "The dialogue 'Thaggedhe Le' became a worldwide sensation.",
+                    "A gritty, raw look at the smuggling underworld.",
+                    "Songs like 'Oo Antava' and 'Srivalli' are addictive.",
+                    "Eagerly waiting for Part 2 to see the rule of Pushpa."
+                ] 
+            },
+            { 
+                id: 4, 
+                title: "Kalki 2898 AD", 
+                year: 2024, 
+                rating: "9.0/10", 
+                director: "Nag Ashwin", 
+                hero: "Prabhas", 
+                heroine: "Deepika", 
+                desc: "A modern-day avatar of Vishnu descends to earth to protect the world.", 
+                reviews: [
+                    "A bold step for Indian Sci-Fi blending mythology and future tech.",
+                    "Amitabh Bachchan steals the show as Ashwatthama.",
+                    "The world-building of Kashi and Shambala is detailed and immersive.",
+                    "Visual effects are on par with Hollywood standards.",
+                    "Prabhas plays a fun, lighter role which is refreshing."
+                ] 
+            },
+            { 
+                id: 5, 
+                title: "Salaar", 
+                year: 2023, 
+                rating: "8.2/10", 
+                director: "Prashanth Neel", 
+                hero: "Prabhas", 
+                heroine: "Shruti Haasan", 
+                desc: "A gang leader makes a promise to a dying friend and takes on other criminal gangs.", 
+                reviews: [
+                    "Prashanth Neel creates another dark, violent, and captivating world.",
+                    "The action is brutal and high-octane.",
+                    "Friendship turned enmity is a classic trope done well here.",
+                    "Prithviraj adds great depth to the story as the antagonist/friend.",
+                    "A pure adrenaline rush for action lovers."
+                ] 
+            },
+            { 
+                id: 6, 
+                title: "Mahanati", 
+                year: 2018, 
+                rating: "9.6/10", 
+                director: "Nag Ashwin", 
+                hero: "Dulquer Salmaan", 
+                heroine: "Keerthy Suresh", 
+                desc: "The biography of Savitri, an actress who ruled the South Indian film industry.", 
+                reviews: [
+                    "Keerthy Suresh lived the role of Savitri; a deserved National Award.",
+                    "A poignant and heartbreaking tale of rise and fall.",
+                    "Beautifully recreates the golden era of cinema.",
+                    "Dulquer is charming but flawed as Gemini Ganesan.",
+                    "One of the best biopics ever made in India."
+                ] 
+            },
+            { 
+                id: 7, 
+                title: "Ala Vaikunthapurramuloo", 
+                year: 2020, 
+                rating: "8.8/10", 
+                director: "Trivikram", 
+                hero: "Allu Arjun", 
+                heroine: "Pooja Hegde", 
+                desc: "Bantu grows up being constantly subjected to his father's scorn.", 
+                reviews: [
+                    "The ultimate family entertainer with great repeat value.",
+                    "Trivikram's writing is sharp and hilarious.",
+                    "Allu Arjun's style and dance moves are top-notch.",
+                    "Thaman's music album is a chartbuster.",
+                    "Perfect mix of comedy, emotion, and action."
+                ] 
+            },
+            { 
+                id: 8, 
+                title: "3 Idiots", 
+                year: 2009, 
+                rating: "9.8/10", 
+                director: "Rajkumar Hirani", 
+                hero: "Aamir Khan", 
+                heroine: "Kareena Kapoor", 
+                desc: "Two friends revisit their college days and recall the memories of their friend.", 
+                reviews: [
+                    "A movie that changed how we look at the education system.",
+                    "Emotional, funny, and incredibly inspiring.",
+                    "Aamir Khan plays the student role convincingly.",
+                    "Characters like Virus and Chatur are unforgettable.",
+                    "All is well - a mantra for life."
+                ] 
+            },
+            { 
+                id: 9, 
+                title: "Jawan", 
+                year: 2023, 
+                rating: "8.7/10", 
+                director: "Atlee", 
+                hero: "Shah Rukh Khan", 
+                heroine: "Nayanthara", 
+                desc: "A high-octane action thriller outlining the emotional journey of a man.", 
+                reviews: [
+                    "SRK in a mass avatar is exactly what fans wanted.",
+                    "Anirudh's background score elevates every scene.",
+                    "Social messages are woven well into the action.",
+                    "The father-son dynamic is surprising and effective.",
+                    "A true theatrical spectacle."
+                ] 
+            },
+            { 
+                id: 10, 
+                title: "Dangal", 
+                year: 2016, 
+                rating: "9.4/10", 
+                director: "Nitesh Tiwari", 
+                hero: "Aamir Khan", 
+                heroine: "Fatima Sana Shaikh", 
+                desc: "Former wrestler Mahavir Singh Phogat and his two wrestler daughters struggle towards glory.", 
+                reviews: [
+                    "An empowering story of determination and grit.",
+                    "Aamir Khan's physical transformation is unbelievable.",
+                    "The wrestling matches feel real and intense.",
+                    "Shows the beautiful bond between a strict father and his daughters.",
+                    "A global hit that resonated with everyone."
+                ] 
+            },
+            { 
+                id: 11, 
+                title: "ZNMD", 
+                year: 2011, 
+                rating: "9.2/10", 
+                director: "Zoya Akhtar", 
+                hero: "Hrithik Roshan", 
+                heroine: "Katrina Kaif", 
+                desc: "Three friends decide to turn their fantasy vacation into reality.", 
+                reviews: [
+                    "The ultimate road trip movie.",
+                    "Makes you want to pack your bags and travel instantly.",
+                    "Beautiful poetry and cinematography.",
+                    "Explores friendship and fears in a deep way.",
+                    "Katrina Kaif's character brings a fresh perspective to life."
+                ] 
+            },
+            { 
+                id: 12, 
+                title: "Stree 2", 
+                year: 2024, 
+                rating: "8.9/10", 
+                director: "Amar Kaushik", 
+                hero: "Rajkummar Rao", 
+                heroine: "Shraddha Kapoor", 
+                desc: "The town of Chanderi is haunted again, this time by a headless entity.", 
+                reviews: [
+                    "Even funnier and scarier than the first part.",
+                    "The 'Sarkata' villain is terrifying.",
+                    "Great cameos that expand the horror universe.",
+                    "Rajkummar Rao's comic timing is perfect.",
+                    "A massive blockbuster that delivers on hype."
+                ] 
+            },
+            { 
+                id: 13, 
+                title: "Sholay", 
+                year: 1975, 
+                rating: "9.9/10", 
+                director: "Ramesh Sippy", 
+                hero: "Amitabh Bachchan", 
+                heroine: "Hema Malini", 
+                desc: "Two outlaws are enlisted by a former police officer to capture a ruthless bandit.", 
+                reviews: [
+                    "The greatest Indian film ever made.",
+                    "Gabbar Singh is the most iconic villain in history.",
+                    "Dialogues that are quoted even 50 years later.",
+                    "Jai and Veiru define friendship.",
+                    "A curry western that has everything - action, comedy, tragedy."
+                ] 
+            },
+            { 
+                id: 14, 
+                title: "Avengers: Endgame", 
+                year: 2019, 
+                rating: "9.7/10", 
+                director: "Russo Brothers", 
+                hero: "RDJ", 
+                heroine: "Scarlett Johansson", 
+                desc: "The Avengers assemble once more in order to reverse Thanos' actions.", 
+                reviews: [
+                    "The culmination of 10 years of storytelling.",
+                    "The portals scene still gives me goosebumps.",
+                    "Tony Stark's sacrifice left everyone in tears.",
+                    "Perfectly balances so many characters.",
+                    "I love you 3000."
+                ] 
+            },
+            { 
+                id: 15, 
+                title: "Inception", 
+                year: 2010, 
+                rating: "9.5/10", 
+                director: "Christopher Nolan", 
+                hero: "Leonardo DiCaprio", 
+                heroine: "Marion Cotillard", 
+                desc: "A thief who steals corporate secrets through dream-sharing technology.", 
+                reviews: [
+                    "A mind-bending masterpiece by Nolan.",
+                    "Hans Zimmer's score is legendary.",
+                    "Requires multiple watches to fully grasp.",
+                    "Visuals of the folding city are unforgettable.",
+                    "Is the top spinning or not? The debate continues."
+                ] 
+            },
+            { 
+                id: 16, 
+                title: "Avatar 2", 
+                year: 2022, 
+                rating: "9.1/10", 
+                director: "James Cameron", 
+                hero: "Sam Worthington", 
+                heroine: "Zoe Saldana", 
+                desc: "Jake Sully lives with his newfound family on Pandora.", 
+                reviews: [
+                    "Visually the most stunning movie ever made.",
+                    "The underwater sequences are breathtaking.",
+                    "Story is simple but the experience is immersive.",
+                    "James Cameron proves he is the king of sequels.",
+                    "Needs to be seen on the biggest screen possible."
+                ] 
+            },
+            { 
+                id: 17, 
+                title: "The Dark Knight", 
+                year: 2008, 
+                rating: "9.9/10", 
+                director: "Christopher Nolan", 
+                hero: "Christian Bale", 
+                heroine: "Maggie Gyllenhaal", 
+                desc: "Batman must accept one of the greatest psychological tests of his ability.", 
+                reviews: [
+                    "Heath Ledger's Joker is the best acting performance ever.",
+                    "More of a crime thriller than a superhero movie.",
+                    "Dark, gritty, and intellectually stimulating.",
+                    "The interrogation scene is pure gold.",
+                    "Sets the bar for all comic book movies."
+                ] 
+            },
+            { 
+                id: 18, 
+                title: "Titanic", 
+                year: 1997, 
+                rating: "9.4/10", 
+                director: "James Cameron", 
+                hero: "Leonardo DiCaprio", 
+                heroine: "Kate Winslet", 
+                desc: "A seventeen-year-old aristocrat falls in love with a kind but poor artist.", 
+                reviews: [
+                    "A timeless romance that never gets old.",
+                    "The sinking sequence is terrifyingly realistic.",
+                    "Leo and Kate have unmatched chemistry.",
+                    "Celine Dion's song is forever iconic.",
+                    "Jack definitely could have fit on that door!"
+                ] 
+            },
+            { 
+                id: 19, 
+                title: "Interstellar", 
+                year: 2014, 
+                rating: "9.6/10", 
+                director: "Christopher Nolan", 
+                hero: "Matthew McConaughey", 
+                heroine: "Anne Hathaway", 
+                desc: "A team of researchers travel through a wormhole in space.", 
+                reviews: [
+                    "A beautiful blend of science and emotion.",
+                    "The docking scene is one of the most tense scenes ever.",
+                    "Explores the concept of time and love deeply.",
+                    "Visually spectacular depiction of black holes.",
+                    "Leaves you thinking long after it ends."
+                ] 
+            },
+            { 
+                id: 20, 
+                title: "Spider-Man: NWH", 
+                year: 2021, 
+                rating: "9.2/10", 
+                director: "Jon Watts", 
+                hero: "Tom Holland", 
+                heroine: "Zendaya", 
+                desc: "With Spider-Man's identity revealed, Peter asks Doctor Strange for help.", 
+                reviews: [
+                    "A dream come true for every Spider-Man fan.",
+                    "Seeing all three Spideys together was magical.",
+                    "Willem Dafoe is terrifying as Green Goblin.",
+                    "Emotional and high-stakes story.",
+                    "The perfect celebration of the Spider-Man legacy."
+                ] 
+            }
+        ];
+
+        // --- SORTING FUNCTION (Highest Rating First) ---
+        movies.sort((a, b) => parseFloat(b.rating) - parseFloat(a.rating));
+
+        // --- FILTER & DISPLAY MOVIES ---
+        const recommendationGrid = document.getElementById('recommendation-grid');
+        const trendingGrid = document.getElementById('trending-grid');
+
+        // Logic: Filter movies from 2010 to 2025 for "Recommended"
+        const recommendedMovies = movies.filter(m => m.year >= 2010 && m.year <= 2025);
+        // Logic: Movies before 2010 are "Classics"
+        const trendingMovies = movies.filter(m => m.year < 2010);
+
+        function createMovieCard(movie) {
+            const card = document.createElement('div');
+            card.className = 'movie-card';
+            const folderName = "Movie Posters";
+            
+            card.innerHTML = `
+                <span class="rating-badge">★ ${movie.rating}</span>
+                <img src="${folderName}/${movie.id}.jpg" 
+                     class="movie-poster" 
+                     alt="${movie.title}"
+                     onerror="tryAlternativeImage(this, '${movie.id}')">
+                <div class="movie-info">
+                    <h3 class="movie-title">${movie.title}</h3>
+                    <div class="movie-year">${movie.year}</div>
+                </div>
+            `;
+            
+            card.onclick = () => openMovie(movie);
+            return card;
+        }
+
+        recommendedMovies.forEach(m => recommendationGrid.appendChild(createMovieCard(m)));
+        trendingMovies.forEach(m => trendingGrid.appendChild(createMovieCard(m)));
+
+        function openMovie(movie) {
+            currentMovieId = movie.id;
+            
+            document.getElementById('modalTitle').innerText = movie.title;
+            document.getElementById('modalYear').innerText = movie.year;
+            document.getElementById('modalRating').innerText = movie.rating;
+            document.getElementById('modalDesc').innerText = movie.desc;
+            document.getElementById('modalDirector').innerText = movie.director;
+            document.getElementById('modalHero').innerText = movie.hero;
+            document.getElementById('modalHeroine').innerText = movie.heroine;
+            
+            const img = document.getElementById('modalImg');
+            img.src = `Movie Posters/${movie.id}.jpg`;
+            img.onerror = function() { tryAlternativeImage(this, movie.id); };
+            
+            const reviewsContainer = document.getElementById('modalReviews');
+            reviewsContainer.innerHTML = "";
+            
+            // Loop through the 5 reviews and create list items
+            movie.reviews.forEach(r => {
+                const p = document.createElement('p');
+                p.className = 'review';
+                // Add a bullet point symbol for cleaner look
+                p.innerText = `• ${r}`;
+                reviewsContainer.appendChild(p);
+            });
+            document.getElementById('movieModal').style.display = "block";
+        }
+
+        // --- 5. SMART IMAGE ERROR HANDLER ---
+        function tryAlternativeImage(imgElement, id) {
+            const folderName = "Movie Posters";
+            const currentSrc = imgElement.src;
+
+            if (currentSrc.includes('placehold.co')) return;
+
+            if (currentSrc.endsWith('.jpg')) {
+                imgElement.src = `${folderName}/${id}.jpeg`;
+            } else if (currentSrc.endsWith('.jpeg')) {
+                imgElement.src = `${folderName}/${id}.png`;
+            } else {
+                imgElement.src = 'https://placehold.co/300x450/000000/FFF?text=No+Image';
+            }
+        }
+    </script>
+</body>
+</html>
+
+
+
+
+
